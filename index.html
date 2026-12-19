@@ -1,0 +1,1067 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SCORE — 第五天</title>
+<style>
+  :root{
+    --bg:#0a0e0a; --fg:#9ef0a8; --dim:#3f6b46; --amber:#e8c46a;
+    --bad:#e86a6a; --panel:#0f160f; --line:#1e2f20;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{
+    background:var(--bg); color:var(--fg);
+    font-family:"Cascadia Mono","Consolas","Courier New",monospace;
+    display:flex; align-items:center; justify-content:center;
+    overflow:auto; letter-spacing:.05em;
+  }
+  body::after{
+    content:""; position:fixed; inset:0; pointer-events:none; z-index:99;
+    background:repeating-linear-gradient(0deg,rgba(0,0,0,.22) 0 1px,transparent 1px 3px);
+    mix-blend-mode:multiply;
+  }
+  #app{
+    width:min(920px,94vw); height:min(640px,92vh);
+    border:1px solid var(--line); background:var(--panel);
+    padding:26px 30px; position:relative; overflow:auto;
+    box-shadow:0 0 60px rgba(90,220,120,.06) inset;
+  }
+  .screen{display:none; height:100%; flex-direction:column}
+  .screen.active{display:flex}
+  h1{font-size:52px; letter-spacing:.3em; margin:0 0 6px; font-weight:400}
+  .sub{color:var(--dim); font-size:13px; margin-bottom:26px}
+  p{line-height:1.85; font-size:14px; margin:0 0 14px}
+  .dim{color:var(--dim)}
+  button{
+    font-family:inherit; font-size:14px; letter-spacing:.15em;
+    background:transparent; color:var(--fg); border:1px solid var(--dim);
+    padding:11px 22px; cursor:pointer; transition:.15s;
+  }
+  button:hover:not(:disabled){background:var(--fg); color:var(--bg)}
+  button:disabled{opacity:.3; cursor:not-allowed}
+  #hud{
+    display:flex; gap:22px; font-size:12px; color:var(--dim);
+    border-bottom:1px solid var(--line); padding-bottom:10px; margin-bottom:18px;
+  }
+  #hud b{color:var(--fg); font-weight:400}
+  #notice{font-size:12px;color:var(--amber);margin:-6px 0 12px;letter-spacing:.05em}
+  #en{font-size:22px; line-height:1.6; color:#dffbe4; margin:14px 0 6px; min-height:70px}
+  #barwrap{height:4px; background:var(--line); margin:12px 0 18px}
+  #bar{height:100%; width:100%; background:var(--fg)}
+  #bar.warn{background:var(--amber)}
+  #bar.danger{background:var(--bad)}
+  #slots{display:flex; flex-wrap:wrap; gap:8px; margin-bottom:20px; min-height:44px}
+  .slot{
+    min-width:70px; height:40px; border:1px dashed var(--line);
+    display:flex; align-items:center; justify-content:center;
+    padding:0 12px; font-size:14px; color:var(--dim);
+  }
+  .slot.filled{border-style:solid; border-color:var(--dim); color:var(--fg); cursor:pointer}
+  .slot.filled:hover{border-color:var(--bad); color:var(--bad)}
+  #pool{display:flex; flex-wrap:wrap; gap:8px}
+  .tile{
+    padding:9px 14px; font-size:14px; border:1px solid var(--line);
+    background:#111c12; cursor:pointer; transition:.1s; user-select:none;
+  }
+  .tile:hover{border-color:var(--fg); background:#16241a}
+  #feedback{margin-top:auto; font-size:13px; min-height:44px; line-height:1.7}
+  .ok{color:var(--fg)} .no{color:var(--bad)}
+  .big{font-size:34px; letter-spacing:.08em; margin:6px 0 18px}
+  table{border-collapse:collapse; font-size:13px; width:100%; margin:10px 0 18px}
+  td{padding:7px 0; border-bottom:1px solid var(--line)}
+  td:last-child{text-align:right; color:var(--fg)}
+  .row{display:flex; gap:12px; flex-wrap:wrap; margin-top:auto}
+  .item{
+    flex:1; min-width:200px; border:1px solid var(--line); padding:14px;
+    display:flex; flex-direction:column; gap:8px;
+  }
+  .item .n{font-size:14px}
+  .item .c{font-size:12px; color:var(--dim)}
+  .blink{animation:bl 1.1s steps(1) infinite}
+  @keyframes bl{50%{opacity:.25}}
+  .spin{width:13px;height:13px;border:2px solid var(--dim);border-top-color:var(--fg);
+        border-radius:50%;display:inline-block;animation:sp .8s linear infinite;
+        vertical-align:middle}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  fieldset.ai{border:1px solid var(--line);padding:12px 14px;margin:14px 0;font-size:12px}
+  fieldset.ai legend{color:var(--dim);padding:0 6px}
+  fieldset.ai label{display:flex;align-items:center;gap:8px;color:var(--dim);margin-bottom:8px}
+  fieldset.ai input[type=text],fieldset.ai input[type=password]{
+    width:100%;background:transparent;border:1px solid var(--line);color:var(--fg);
+    font-family:inherit;font-size:12px;padding:7px 9px;margin-bottom:6px;
+  }
+  fieldset.ai input:focus{outline:none;border-color:var(--dim)}
+  .airow{display:flex;align-items:center;gap:12px;margin-top:4px}
+  .airow button{padding:6px 14px;font-size:12px}
+  .story{
+    margin-top:18px; padding:14px 16px; border-left:2px solid var(--dim);
+    background:rgba(255,255,255,.02); line-height:2.0; font-size:13px; color:#c8e8cd;
+  }
+  /* 手机 / 小窗口 */
+  @media (max-width: 760px), (max-height: 620px){
+    body{align-items:flex-start; justify-content:flex-start}
+    #app{width:100vw; height:auto; min-height:100vh; border:none; padding:18px 16px}
+    h1{font-size:34px; letter-spacing:.2em}
+    #en{font-size:17px; min-height:52px}
+    #hud{flex-wrap:wrap; gap:10px 16px}
+    .slot{min-width:52px; height:34px; font-size:13px; padding:0 8px}
+    .tile{padding:8px 11px; font-size:13px}
+    .big{font-size:26px}
+    table{font-size:12px}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <div class="screen active" id="s-start">
+    <h1>SCORE</h1>
+    <div class="sub">翻译部 · 试用期 5 天 · 工号 4471</div>
+    <p>你在第五层有一张桌子、一台旧电脑。每天早上，系统会把当天的任务派给你。</p>
+    <p>屏幕上给出英文，下面给出中文方块。<br>把方块排成它对应的中文句子，用掉所有格子。</p>
+    <p class="dim">每个句子有时限。超时、答错，都会算进你的评分。<br>
+       每天结束会发工资。工资可以买回一点时间，或者买回一点自己。</p>
+    <p class="dim">压力每天都在涨，哪怕你一句都没错。</p>
+
+    <fieldset class="ai">
+      <legend>AI 现场出题（可选，不填也能正常玩）</legend>
+      <label><input type="checkbox" id="ai-on"> 每一天（含第一天）都由 AI 现场派发</label>
+      <input type="text" id="ai-url" placeholder="接口地址">
+      <input type="text" id="ai-model" placeholder="模型名">
+      <input type="password" id="ai-key" placeholder="API Key（只保存在本机浏览器）">
+      <div class="airow">
+        <button id="ai-test">测试连接</button>
+        <span id="ai-status" class="dim"></span>
+      </div>
+    </fieldset>
+
+    <div style="margin-top:auto"><button id="btn-start">开始第一天</button></div>
+  </div>
+
+  <div class="screen" id="s-dispatch">
+    <div class="sub" id="dispatch-day">第 1 天 · 任务派发</div>
+    <p><span class="spin"></span>　<span id="dispatch-note">正在为你派发今天的任务…</span></p>
+    <p class="dim">任务由系统实时生成。请保持坐姿。</p>
+  </div>
+
+  <div class="screen" id="s-play">
+    <div id="hud">
+      <span>DAY <b id="h-day">1</b></span>
+      <span>今日 <b id="h-today">0</b></span>
+      <span>余额 <b id="h-money">0</b></span>
+      <span>压力 <b id="h-stress">0</b>%</span>
+      <span>连击 <b id="h-combo">0</b></span>
+      <span>第 <b id="h-idx">1</b>/<b id="h-total">3</b> 句</span>
+      <span id="h-mode" class="dim"></span>
+    </div>
+    <div id="notice"></div>
+    <div id="en"></div>
+    <div id="barwrap"><div id="bar"></div></div>
+    <div id="slots"></div>
+    <div id="pool"></div>
+    <div id="feedback"></div>
+  </div>
+
+  <div class="screen" id="s-summary">
+    <div class="sub" id="sum-day">DAY 1 结算</div>
+    <div class="big" id="sum-score">0</div>
+    <table>
+      <tr><td>今日评分</td><td id="sum-s">0</td></tr>
+      <tr><td>答对 / 总数</td><td id="sum-c">0 / 0</td></tr>
+      <tr><td>今日工资</td><td id="sum-w">¥0</td></tr>
+      <tr><td>压力</td><td id="sum-st">0%</td></tr>
+      <tr><td>最长连击</td><td id="sum-combo">0</td></tr>
+    </table>
+    <p class="story" id="sum-quote"></p>
+    <div class="row"><button id="btn-to-shop">下班</button><button id="btn-ot">申请加班（+¥40，压力 +8）</button></div>
+  </div>
+
+  <div class="screen" id="s-shop">
+    <div class="sub">夜间 · 五层休息区</div>
+    <p>余额 <b id="shop-money">¥0</b>　压力 <b id="shop-stress">0</b>%</p>
+    <div class="row" id="shop-items"></div>
+    <div class="row" style="margin-top:26px"><button id="btn-next-day">开始下一天</button></div>
+  </div>
+
+  <div class="screen" id="s-end">
+    <div class="sub" id="end-title">考评结果</div>
+    <p id="end-line1"></p>
+    <p id="end-line2"></p>
+    <table id="end-table"></table>
+    <p class="dim" id="end-note"></p>
+    <div class="row"><button id="btn-restart">重新入职</button></div>
+  </div>
+
+</div>
+
+<script>
+"use strict";
+
+/* ============================================================
+   1. 内容
+   lv = 难度等级 = 方块数（3 / 4 / 5 / 6）
+   zh 为正确语序，拼起来要读得通顺；dis 为干扰项。
+   ============================================================ */
+const SENTENCES = [
+  /* ---- lv1：3 块 ---- */
+  {lv:1, en:"The printer is broken again.",                        zh:["打印机","又","坏了"],                         dis:["修好","昨天"]},
+  {lv:1, en:"Your shift ends at six.",                             zh:["你的班","六点","结束"],                       dis:["开始","明天"]},
+  {lv:1, en:"Nobody answered the phone.",                          zh:["没有人","接","电话"],                         dis:["打过","传真"]},
+  {lv:1, en:"The elevator only goes down.",                        zh:["这部电梯","只","向下"],                       dis:["向上","楼梯"]},
+  {lv:1, en:"Please keep your voice down.",                        zh:["请","把声音","放低"],                         dis:["放大","关掉"]},
+  {lv:1, en:"Your file has been closed.",                          zh:["你的档案","已经","封存"],                     dis:["打开","昨天"]},
+  {lv:1, en:"Please wait outside the door.",                       zh:["请","在门外","等候"],                         dis:["里面","离开"]},
+  {lv:1, en:"Please sign this form.",                              zh:["请","签署","这份表格"],                       dis:["删除","明天"]},
+  {lv:1, en:"The meeting starts at nine.",                         zh:["会议","九点","开始"],                         dis:["结束","昨天"]},
+  {lv:1, en:"Your desk is on the third floor.",                    zh:["你的工位","在","三楼"],                       dis:["二楼","外面"]},
+
+  /* ---- lv2：4 块 ---- */
+  {lv:2, en:"I have finished the translation.",                    zh:["我","已经","完成了","这份翻译"],              dis:["尚未","校对"]},
+  {lv:2, en:"Do not leave the building during working hours.",     zh:["工作时间内","不要","离开","这栋楼"],          dis:["休息","进入"]},
+  {lv:2, en:"The company will review your performance.",           zh:["公司","将会","评估","你的表现"],              dis:["奖励","同事"]},
+  {lv:2, en:"Nobody has seen the manager today.",                  zh:["今天","没有人","见过","经理"],                dis:["昨天","秘书"]},
+  {lv:2, en:"Your overtime is not included in this salary.",       zh:["你的加班时间","并没有","算进","这份工资"],    dis:["奖金","下个月"]},
+  {lv:2, en:"The system records every key you press.",             zh:["系统","会记录","你按下的","每一次按键"],        dis:["删除","鼠标"]},
+  {lv:2, en:"If you miss the deadline, the client will complain.", zh:["如果你","错过","截止时间","客户就会投诉"],    dis:["提前","老板"]},
+  {lv:2, en:"We are all one family here.",                         zh:["我们","在这里","都算","一家人"],              dis:["公司","外人"]},
+  {lv:2, en:"The new machine translates faster than any of you.",  zh:["这台新机器","翻译得","比你们任何人","都快"],  dis:["慢","准确"]},
+  {lv:2, en:"Please do not discuss your salary with colleagues.",  zh:["请不要","和同事","讨论","你的工资"],          dis:["分享","家人"]},
+  {lv:2, en:"Your request for leave has been rejected.",           zh:["你的","请假申请","已经被","驳回"],            dis:["批准","下周"]},
+  {lv:2, en:"The lights stay on because the company pays for them.", zh:["灯一直亮着","因为","公司","付了电费"],      dis:["我们","关掉"]},
+  {lv:2, en:"Every mistake you make is stored in your file.",      zh:["你犯的","每一个错误","都会","存进你的档案"],  dis:["改正","删除"]},
+  {lv:2, en:"Nobody is irreplaceable, including you.",             zh:["没有人","是不可替代的","包括","你"],          dis:["尤其是","经理"]},
+
+  {lv:2, en:"The supervisor will call you when it is time.",      zh:["到时候","主管","会","叫你"],                  dis:["提前","同事"]},
+  {lv:2, en:"Please fill in this form again.",                     zh:["这张表格","请","重新","填写一遍"],            dis:["打印","提交"]},
+  {lv:2, en:"The company does not accept paper documents.",        zh:["公司","不接受","纸质","文件"],                dis:["电子","签名"]},
+  {lv:2, en:"Your name is spelled wrong in the system.",           zh:["系统里","你的名字","写","错了"],              dis:["拼对","部门"]},
+  {lv:2, en:"You may not use the stairs during working hours.",    zh:["工作时间","不能","走","楼梯"],                dis:["电梯","休息"]},
+  {lv:2, en:"Everyone here started on the same day.",              zh:["这里的","每个人","都是","同一天入职"],        dis:["离职","不同"]},
+  /* ---- lv3：5 块 ---- */
+  {lv:3, en:"The building has no windows because windows waste time.", zh:["这栋楼","没有窗户","因为","窗户","会浪费时间"], dis:["门","金钱"]},
+  {lv:3, en:"Your replacement arrives on Monday morning.",         zh:["你的接替者","在","星期一早上","就会","到岗"], dis:["下周","离开"]},
+  {lv:3, en:"The score is final and cannot be appealed.",          zh:["这个分数","是最终结果","你","不能","申诉"],   dis:["可以","修改"]},
+  {lv:3, en:"You were never really here.",                         zh:["你","从来","都","没有真正","存在过"],        dis:["离开","公司"]},
+  {lv:3, en:"The company owns everything you produce, including your ideas.", zh:["公司","拥有","你产出的一切","包括","你的想法"], dis:["也许","别人"]},
+  {lv:3, en:"All requests must be approved by your supervisor first.", zh:["所有请求","都必须","先由","你的主管","批准"], dis:["同事","自动"]},
+  {lv:3, en:"The machine does not make mistakes, and neither should you.", zh:["机器","不会犯错","你","也不应该","犯错"], dis:["偶尔","老板"]},
+  {lv:3, en:"Your seat will be reassigned while you are away.",    zh:["你离开期间","你的座位","会被","重新","分配"], dis:["保留","永久"]},
+  {lv:3, en:"Please report any unusual thoughts to the front desk.", zh:["如果有","异常的想法","请","向前台","报告"], dis:["隐藏","主管"]},
+  {lv:3, en:"The company thanks you for your understanding and cooperation.", zh:["公司","感谢","你的理解","与","配合"], dis:["拒绝","批评"]},
+  {lv:3, en:"Nobody here has time to explain the rules to you.",   zh:["这里没有人","有时间","向你","解释","规则"],   dis:["愿意","明天"]},
+
+  /* ---- lv4：6 块 ---- */
+  {lv:4, en:"Every sentence you finish today will be checked again tomorrow.", zh:["你今天","完成的","每一个句子","明天","都会","被重新检查"], dis:["也许","一次"]},
+  {lv:4, en:"The faster you work, the less time you have to think.", zh:["你做得越快","留给你的","思考","时间","就","越少"], dis:["越多","机会"]},
+  {lv:4, en:"We have replaced the translator on the fourth floor with a machine.", zh:["我们","已经把","四楼的","那位翻译","换成了","一台机器"], dis:["三楼","暂时"]},
+  {lv:4, en:"If you cannot finish, someone else will finish it for you.", zh:["如果你","做不完","会有","别人","替你","做完"], dis:["明天","自己"]},
+  {lv:4, en:"The window you asked for was denied for reasons of efficiency.", zh:["你申请的","那扇窗","因为","效率","方面的原因","被驳回"], dis:["批准","安全"]},
+  {lv:4, en:"Your performance will be evaluated by a system you cannot see.", zh:["你的表现","将由","一套","你看不见的","系统","来评估"], dis:["同事","每周"]},
+  {lv:4, en:"The door closes behind you, and it does not open again.", zh:["门","在你身后","关上","并且","不会再","打开"], dis:["明天","外面"]},
+  {lv:4, en:"We are not asking you to leave. We are asking you to stop existing.", zh:["我们","不是","在要求你","离开","而是","要求你消失"], dis:["允许","慢慢"]}
+];
+
+/* 每天用哪几级：数字就是难度等级，长度就是当天句数 */
+const DAY_PLAN = [
+  [1,1,1],
+  [2,2,2,2],
+  [2,2,3,3,3],
+  [3,3,3,4,4,4],
+  [4,4,4,4,4,3,3]
+];
+
+/* ============================================================
+   AI 题库：把 tools/gen_sentences.py 生成的数组整段粘到下面。
+   留空 = 只用上面的 36 句。粘进来之后，无尽模式改用它们出题。
+   ============================================================ */
+const AI_POOL = [
+  /* ---- lv4：6 块 ---- */
+  {lv:4, en:"Your badge will stop working on Friday evening.", zh:["你的工牌","星期五晚上","之后","就会","停止","使用"], dis:["重新","下周"]},
+  {lv:4, en:"The company has decided that your position no longer exists.", zh:["公司","已经决定","你的岗位","不再","继续","存在"], dis:["仍然","保留"]},
+  {lv:4, en:"Please write down everything you remember before the machine asks you.", zh:["请在","机器","询问你之前","写下","你记得的","一切"], dis:["忘记","明天"]},
+  {lv:4, en:"Your voice will be recorded and used for training purposes.", zh:["你的声音","将会","被录制","并用于","训练","目的"], dis:["删除","个人"]},
+  {lv:4, en:"Nobody will tell you when the evaluation is finished.", zh:["没有人","会告诉你","这项评估","何时","真正","结束"], dis:["马上","结果"]},
+  {lv:4, en:"The corridor lights turn off at midnight, but the work continues.", zh:["走廊的灯","午夜","就会","关掉","但是","工作继续"], dis:["早上","停止"]},
+  {lv:4, en:"You are allowed to sit down only when the system permits it.", zh:["你只能","在系统","允许的","时候","坐下","休息"], dis:["随时","站着"]},
+  {lv:4, en:"Every chair in this building has been removed for your safety.", zh:["这栋楼里","的每一把椅子","为了","你的安全","都已经被","撤走"], dis:["保留","舒适"]},
+  {lv:4, en:"The machine learned your habits before you learned its rules.", zh:["这台机器","学会","你的习惯","早于","你学会","它的规则"], dis:["之后","速度"]},
+  {lv:4, en:"We have shortened your break by five minutes starting today.", zh:["从今天开始","你的休息时间","已经","缩短了","整整","五分钟"], dis:["延长","明天"]},
+  {lv:4, en:"The wall behind you has been watching you since Monday.", zh:["你身后的","那面墙","从星期一","开始","一直","看着你"], dis:["昨天","干净"]},
+  {lv:4, en:"Your opinion was noted and will never be mentioned again.", zh:["你的意见","已经","被记录下来","以后","不会","再被提起"], dis:["重视","立刻"]},
+  {lv:4, en:"The translation you finished is no longer needed.", zh:["你完成的","那份翻译","现在","已经","不再","需要了"], dis:["还要","重新"]},
+  {lv:4, en:"Please continue working until the lights go out.", zh:["请你","继续工作","直到","所有","灯光","熄灭"], dis:["停止","早上"]},
+  {lv:4, en:"The company is not responsible for what happens to you outside.", zh:["公司","不对","你下班后","发生的","任何事","负责"], dis:["完全","家人"]},
+  {lv:4, en:"Your name has been replaced by a number in every document.", zh:["在每一份文件里","你的名字","已经","被替换成","一个","数字"], dis:["保留","签名"]},
+  {lv:4, en:"The fewer questions you ask, the longer you are allowed to stay.", zh:["你问的问题","越少","你被允许","留下","的时间","就越长"], dis:["越多","离开"]},
+  {lv:4, en:"Every floor has a machine that does your job better.", zh:["每一层","都有","一台机器","把你的工作","做得","更好"], dis:["没有","更差"]},
+  {lv:4, en:"You will be informed of your score when it no longer matters.", zh:["你的分数","只有在","不再重要","的时候","才会","通知你"], dis:["立刻","公开"]},
+  {lv:4, en:"The building was designed so that nobody can see the outside.", zh:["这栋楼","这样设计","是为了","任何人","都无法","看到外面"], dis:["方便","里面"]},
+  {lv:4, en:"Your replacement has already been trained on your work.", zh:["你的接替者","已经","用你的工作","完成","全部","训练"], dis:["尚未","休息"]},
+  {lv:4, en:"Nobody has told you what the machine is learning from you.", zh:["没有人","告诉过你","这台机器","在从你身上","学习","什么"], dis:["已经","答案"]},
+  {lv:4, en:"The window in your room was painted over for security reasons.", zh:["你房间的","那扇窗","出于","安全","方面的考虑","被涂掉"], dis:["打开","美观"]},
+  {lv:4, en:"You may leave whenever the company no longer needs you here.", zh:["公司","不再","需要你","留在这里","的时候","你就可以走"], dis:["马上","留下"]},
+  {lv:4, en:"The system remembers your mistakes longer than it remembers your name.", zh:["系统","记住","你的错误","的时间","比记住","你的名字更长"], dis:["忘记","成绩"]},
+  {lv:4, en:"Every morning you are asked to prove that you are still useful.", zh:["每天早上","都会","有人","要求你","证明","自己还有用"], dis:["从不","休息"]},
+  {lv:4, en:"The company keeps a copy of everything you have ever written.", zh:["公司","保存着","你写过的","所有","内容的","副本"], dis:["删除","原件"]},
+  {lv:4, en:"Your desk has been moved closer to the machine.", zh:["你的工位","已经","被搬得","离机器","更近","一些"], dis:["更远","窗户"]},
+  {lv:4, en:"The machine never asks why, and neither should you.", zh:["机器","从来不问","原因","你也","不应该","多问"], dis:["总是","回答"]},
+  {lv:4, en:"We are glad that you have stopped asking questions.", zh:["我们","很高兴","你已经","停止","提出","问题"], dis:["失望","继续"]},
+  {lv:4, en:"The light above your desk will stay on until you finish.", zh:["你工位上方的","那盏灯","会一直","亮着","直到","你做完"], dis:["熄灭","休息"]},
+  {lv:4, en:"Nothing you do today will be mentioned in your record.", zh:["你今天做的","任何事","都不会","被写进","你的","记录"], dis:["一定","档案"]},
+
+  /* ---- lv3：5 块 ---- */
+  {lv:3, en:"Please remain seated until the machine is finished.", zh:["请你","保持坐姿","直到","机器","完成"], dis:["起来","开始"]},
+  {lv:3, en:"The company will pay you for six more days.", zh:["公司","还会","付你","六天","工资"], dis:["永远","奖金"]},
+  {lv:3, en:"Your words are being recorded for quality purposes.", zh:["你说的","每一句话","正在","被录制","存档"], dis:["删除","质量"]},
+  {lv:3, en:"Nobody in this department has a name.", zh:["这个部门里","没有人","拥有","自己的","名字"], dis:["都有","工牌"]},
+  {lv:3, en:"The machine does not need to sleep.", zh:["机器","不需要","睡觉","并且","不会疲倦"], dis:["偶尔","休息"]},
+  {lv:3, en:"You have been assigned to a new floor.", zh:["你已经被","调到","另一个","楼层","工作"], dis:["回到","休息"]},
+  {lv:3, en:"The meeting has been cancelled because you are not needed.", zh:["会议","已经取消","因为","不再","需要你"], dis:["提前","召开"]},
+  {lv:3, en:"Your salary will be adjusted according to your score.", zh:["你的工资","将会","按照","你的评分","调整"], dis:["固定","奖金"]},
+  {lv:3, en:"The machine finished your work before you sat down.", zh:["机器","早在","你坐下之前","就完成了","工作"], dis:["慢慢","开始"]},
+  {lv:3, en:"Please do not look at the other workers.", zh:["请你","不要","一直","盯着","其他工人的脸"], dis:["微笑","说话"]},
+  {lv:3, en:"Your request has been received and ignored.", zh:["你的申请","已经","收到","并且","被忽略"], dis:["批准","转交"]},
+  {lv:3, en:"The company thanks you for staying so quiet.", zh:["公司","感谢你","保持","如此","安静"], dis:["吵闹","离开"]},
+  {lv:3, en:"Every door in this building opens only from outside.", zh:["这栋楼的","每一扇门","只能","从外面","打开"], dis:["里面","一直"]},
+  {lv:3, en:"You will be replaced by someone who asks less.", zh:["会有人","接替你的","位置","而且","问题更少"], dis:["更多","保留"]},
+  {lv:3, en:"The machine is learning from your mistakes.", zh:["这台机器","正在","从你的","错误里","学习"], dis:["忘记","过去"]},
+  {lv:3, en:"There is no need to say goodbye.", zh:["你不需要","向任何人","告别","或者","解释"], dis:["留下","明天"]}
+];
+
+/* ============================================================
+   离线词库：用"槽位模板"批量生成，语法与分块由构造保证
+   —— 每个槽位的候选在两种语言里位置一一对应，所以任意组合都通顺
+   ============================================================ */
+const SL = {
+  adv:  [["每天","Every day"],["每周一","Every Monday"],["上班前","Before work"],
+         ["下班后","After work"],["每个月","Every month"],["今晚","Tonight"]],
+  subj: [["公司","the company"],["系统","the system"],["你的主管","your supervisor"],
+         ["这台机器","the machine"],["前台","the front desk"],["人事部","the HR office"]],
+  aux:  [["将会","will"],["必须","must"]],
+  verb: [["审核","review"],["记录","record"],["检查","check"],["驳回","reject"],
+         ["忽略","ignore"],["统计","count"],["归档","file"]],
+  obj:  [["你的申请","your application"],["你的工时","your working hours"],
+         ["你的表现","your performance"],["你的报表","your reports"],
+         ["你的考勤","your attendance"],["你的声音","your voice"]],
+  purp: [["为了存档","for the record"],["为了统计","for statistics"],
+         ["为了考核","for the assessment"],["为了安全","for security reasons"],
+         ["为了你好","for your own good"]]
+};
+
+const DIS = ["明天","上周","重新","暂时","已经","立刻","完全","偶尔","不再",
+             "一直","所有","部分","其他","相同","额外","临时","最近","提前","延迟","自动"];
+
+/* 语义搭配表：只允许说得通的组合，避免"统计你的申请"这种 */
+const OKOBJ = {
+  "审核": ["你的申请", "你的报表", "你的表现"],
+  "记录": ["你的工时", "你的声音", "你的表现"],
+  "检查": ["你的考勤", "你的工时", "你的报表"],
+  "驳回": ["你的申请", "你的报表"],
+  "忽略": ["你的申请", "你的声音", "你的表现"],
+  "统计": ["你的工时", "你的考勤", "你的表现", "你的报表"],
+  "归档": ["你的申请", "你的报表", "你的考勤"]
+};
+
+function pairOK(v, o){
+  const b = OKOBJ[v];
+  return !b || b.indexOf(o) >= 0;
+}
+
+const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
+
+/* 固定种子的伪随机，保证每次生成同一批句子 */
+function mulberry32(a){
+  return function(){
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+function buildTemplated(){
+  const rnd  = mulberry32(20261025);
+  const pick = a => a[Math.floor(rnd() * a.length)];
+  const seen = new Set();
+  const out  = [];
+
+  function add(zh, en, lv, poolA, poolB){
+    const k = en.toLowerCase();
+    if(seen.has(k)) return false;
+
+    /* 干扰项优先取“同一类、但和本句搭配不通”的词，取不到再退回时间词 */
+    function draw(pool, avoid){
+      const p = (pool && pool.length) ? pool : DIS;
+      for(let i = 0; i < 30; i++){
+        const d = pick(p);
+        if(zh.indexOf(d) < 0 && avoid.indexOf(d) < 0) return d;
+      }
+      return null;
+    }
+    const dis = [];
+    const d1 = draw(poolA, dis); if(d1) dis.push(d1);
+    const d2 = draw(poolB, dis); if(d2) dis.push(d2);
+    while(dis.length < 2){
+      const d = draw(DIS, dis);
+      if(!d) return false;
+      dis.push(d);
+    }
+    seen.add(k);
+    out.push({lv: lv, en: en, zh: zh, dis: dis});
+    return true;
+  }
+
+  let n3 = 0, n4 = 0, guard = 0;
+
+  /* 5 块 A：状语 + 主语 + 助动词 + 动词 + 宾语 */
+  while(n3 < 260 && guard++ < 200000){
+    const a = pick(SL.adv), s = pick(SL.subj), x = pick(SL.aux),
+          v = pick(SL.verb), o = pick(SL.obj);
+    if(!pairOK(v[0], o[0])) continue;
+    const badV = SL.verb.filter(t => !pairOK(t[0], o[0])).map(t => t[0]);
+    const badO = SL.obj.filter(t => !pairOK(v[0], t[0])).map(t => t[0]);
+    if(add([a[0], s[0], x[0], v[0], o[0]],
+           a[1] + ", " + s[1] + " " + x[1] + " " + v[1] + " " + o[1] + ".", 3,
+           badV, badO)) n3++;
+  }
+
+  /* 5 块 B：主语 + 助动词 + 动词 + 宾语 + 目的 */
+  guard = 0;
+  while(n3 < 420 && guard++ < 200000){
+    const s = pick(SL.subj), x = pick(SL.aux), v = pick(SL.verb),
+          o = pick(SL.obj), p = pick(SL.purp);
+    if(!pairOK(v[0], o[0])) continue;
+    const badV = SL.verb.filter(t => !pairOK(t[0], o[0])).map(t => t[0]);
+    const badO = SL.obj.filter(t => !pairOK(v[0], t[0])).map(t => t[0]);
+    if(add([s[0], x[0], v[0], o[0], p[0]],
+           cap(s[1]) + " " + x[1] + " " + v[1] + " " + o[1] + " " + p[1] + ".", 3,
+           badV, badO)) n3++;
+  }
+
+  /* 6 块：状语 + 主语 + 助动词 + 动词 + 宾语 + 目的 */
+  guard = 0;
+  while(n4 < 620 && guard++ < 300000){
+    const a = pick(SL.adv), s = pick(SL.subj), x = pick(SL.aux),
+          v = pick(SL.verb), o = pick(SL.obj), p = pick(SL.purp);
+    if(!pairOK(v[0], o[0])) continue;
+    const badV = SL.verb.filter(t => !pairOK(t[0], o[0])).map(t => t[0]);
+    const badO = SL.obj.filter(t => !pairOK(v[0], t[0])).map(t => t[0]);
+    if(add([a[0], s[0], x[0], v[0], o[0], p[0]],
+           a[1] + ", " + s[1] + " " + x[1] + " " + v[1] + " " + o[1] + " " + p[1] + ".", 4,
+           badV, badO)) n4++;
+  }
+
+  return out;
+}
+
+const TEMPLATED = buildTemplated();
+
+/* 全部可用句子：手写 36 + 精选 48 + 模板生成 ~1040 */
+const ALL = SENTENCES.concat(AI_POOL, TEMPLATED);
+
+/* 压力参数 */
+const STRESS_BASE = 6;    // 每天固定上涨
+const STRESS_PERF = 0.25; // 按失分补涨：(100-评分)*0.25
+
+/* ============================================================
+   每日通知：每天随机一条，只影响当天
+   ============================================================ */
+const EVENTS = [
+  {id:"none",  name:"正常上班", desc:"没有新的通知。"},
+  {id:"up",    name:"系统升级", desc:"每句时限 −0.6 秒，今日工资 ×1.2。", time:-0.6, wage:1.2},
+  {id:"more",  name:"临时加单", desc:"今日多 1 句，今日工资 ×1.3。",     extra:1,  wage:1.3},
+  {id:"power", name:"五层停电", desc:"今天没有干扰项。",                 cut:2},
+  {id:"boss",  name:"领导视察", desc:"失分压力双倍，今日工资 ×1.15。",   stressMul:2, wage:1.15},
+  {id:"party", name:"部门团建", desc:"今晚压力 −6，今日工资 ×0.85。",    stressAdd:-6,  wage:0.85}
+];
+function pickEvent(day){
+  if(day === 1) return EVENTS[0];      // 第一天先摸清规则
+  return EVENTS[Math.floor(Math.random() * EVENTS.length)];
+}
+
+/* ============================================================
+   2. 状态
+   ============================================================ */
+const S = {
+  day: 1, money: 0, stress: 0, timeBonus: 0, cut: 0,
+  dayScores: [], todayScore: 0, right: 0,
+  week: [], queue: [], qi: 0,
+  answer: [], pool: [], correct: [],
+  limit: 0, deadline: 0, locked: false, raf: 0,
+  offline: true, aiCount: 0, streak: 0, best: 0, recent: [],
+  event: null, overtime: 0
+};
+
+const $ = id => document.getElementById(id);
+
+/* 切走标签页时把计时停住：回来以后把 deadline 往后挪，不白扣时间 */
+let hiddenAt = 0;
+document.addEventListener("visibilitychange", () => {
+  if(document.hidden){
+    if(S.deadline) hiddenAt = performance.now();
+    return;
+  }
+  if(hiddenAt){
+    S.deadline += performance.now() - hiddenAt;
+    hiddenAt = 0;
+  }
+});
+const show = id => {
+  document.querySelectorAll(".screen").forEach(e => e.classList.remove("active"));
+  $(id).classList.add("active");
+};
+
+function shuffle(a){
+  for(let i=a.length-1;i>0;i--){
+    const j = Math.floor(Math.random()*(i+1));
+    [a[i],a[j]] = [a[j],a[i]];
+  }
+  return a;
+}
+
+/* 按等级建池 */
+const POOLS = {1:[],2:[],3:[],4:[]};
+ALL.forEach(s => POOLS[s.lv].push(s));
+
+/* 开局一次性排好 5 天的题目，避免后几天抽空 */
+function makeWeek(){
+  const q = {
+    1: shuffle(POOLS[1].slice()),
+    2: shuffle(POOLS[2].slice()),
+    3: shuffle(POOLS[3].slice()),
+    4: shuffle(POOLS[4].slice())
+  };
+  return DAY_PLAN.map(levels => levels.map(lv => {
+    if(!q[lv].length) q[lv] = shuffle(POOLS[lv].slice());
+    return q[lv].pop();
+  }));
+}
+
+/* 无尽模式：以 lv4 为主；有 AI 题库就优先用 AI 的 */
+function endlessDay(n){
+  return Array.from({length:n}, () => {
+    const lv = Math.random() < 0.8 ? 4 : 3;
+    const p  = POOLS[lv];
+    return p[Math.floor(Math.random()*p.length)];
+  });
+}
+
+/* ============================================================
+   3. 一天
+   ============================================================ */
+let starting = false;
+
+/* 当天需要哪几级难度 */
+function dayLevels(day){
+  if(day <= 5) return DAY_PLAN[day-1].slice();
+  return Array.from({length: Math.min(9, 7 + (day - 5))},
+                    () => Math.random() < 0.8 ? 4 : 3);
+}
+
+/* 离线兜底：AI 不通时用写好的题库；S.week 没准备好时直接从总池抽 */
+function fallbackQueue(levels){
+  if(S.day <= 5 && S.week && S.week[S.day-1] && S.week[S.day-1].length === levels.length){
+    return S.week[S.day-1].slice();
+  }
+  return levels.map(lv => poolPick(lv, S.recent));
+}
+
+async function startDay(){
+  if(starting) return;
+  starting = true;
+  try{
+    const levels = dayLevels(S.day);
+    const useAI  = $("ai-on").checked && (!!PROXY || !!$("ai-key").value.trim());
+    let q = null;
+
+    let usedAI = 0;                 // 本日用 AI 生成的条数
+    if(useAI){
+      show("s-dispatch");
+      $("dispatch-day").textContent  = "第 " + S.day + " 天 · 任务派发";
+      $("dispatch-note").textContent = "正在为你派发今天的任务…";
+      const r = await generateDay(levels);
+      if(r){
+        q = r.items;
+        usedAI = r.ai;
+      }else{
+        $("dispatch-note").textContent = "系统繁忙，已改用离线任务。";
+        await new Promise(r => setTimeout(r, 700));
+      }
+    }
+    if(!q) q = fallbackQueue(levels);
+
+    S.event = pickEvent(S.day);
+    if(S.event.extra){
+      for(let i = 0; i < S.event.extra; i++) q = q.concat([poolPick(3, S.recent)]);
+    }
+    S.aiCount = usedAI;
+    S.offline = (usedAI === 0);
+
+    S.queue = q;
+    S.qi = 0;
+    S.streak = 0;
+    S.todayScore = 0;
+    S.right = 0;
+    S.overtime = 0;
+    $("notice").textContent = S.event.name === "正常上班"
+      ? ""
+      : "今日通知 · " + S.event.name + "：" + S.event.desc;
+    refreshHUD();
+    show("s-play");
+    nextSentence();
+  } finally {
+    starting = false;   // 任何异常都要解锁，否则后面每天都会卡住
+  }
+}
+
+function refreshHUD(){
+  $("h-day").textContent = S.day;
+  $("h-today").textContent = S.todayScore;
+  $("h-money").textContent = "¥" + S.money;
+  $("h-stress").textContent = S.stress;
+  $("h-idx").textContent = Math.min(S.qi+1, S.queue.length);
+  $("h-total").textContent = S.queue.length;
+  $("h-combo").textContent = S.streak;
+  $("h-stress").style.color = S.stress >= 80 ? "#e86a6a" : "";
+  $("h-mode").textContent = S.aiCount > 0
+    ? (S.aiCount >= S.queue.length ? "· AI 现场生成" : "· AI " + S.aiCount + "/" + S.queue.length)
+    : "· 离线题库";
+}
+
+/* ============================================================
+   4. 一句
+   ============================================================ */
+function nextSentence(){
+  if(S.qi >= S.queue.length){ endDay(); return; }
+
+  const item = S.queue[S.qi];
+  S.recent.push(item.en);
+  if(S.recent.length > 15) S.recent.shift();
+  S.correct = item.zh.slice();
+  S.answer = [];
+
+  let dis = item.dis.slice();
+  const cutNow = S.cut + ((S.event && S.event.cut) || 0);
+  if(cutNow > 0) dis = dis.slice(0, Math.max(0, dis.length - cutNow));
+
+  S.pool = shuffle(
+    S.correct.map((t,i)=>({id:"c"+i, text:t}))
+      .concat(dis.map((t,i)=>({id:"d"+i, text:t})))
+  );
+
+  const n = S.correct.length;
+  let base = 6.2 + 1.15 * (n - 3);       // 3块=6.2秒，每多一块+1.15秒
+  if(S.day > 5) base -= (S.day - 5) * 0.3;
+  if(S.event && S.event.time) base += S.event.time;
+  const comboBonus = Math.min(1.05, Math.max(0, S.streak - 2) * 0.35);
+  S.limit = Math.max(3.6, (base + S.timeBonus + comboBonus) * (1 - 0.25 * S.stress / 100));
+
+  $("en").textContent = item.en;
+  $("feedback").textContent = "";
+  S.locked = false;
+  render();
+  refreshHUD();
+  startTimer();
+}
+
+function render(){
+  const slots = $("slots");
+  slots.innerHTML = "";
+  for(let i=0;i<S.correct.length;i++){
+    const d = document.createElement("div");
+    d.className = "slot" + (S.answer[i] ? " filled" : "");
+    d.textContent = S.answer[i] ? S.answer[i].text : (i+1);
+    if(S.answer[i]){
+      d.onclick = () => {
+        if(S.locked) return;
+        S.pool.push(S.answer[i]);
+        S.answer.splice(i,1);
+        render();
+      };
+    }
+    slots.appendChild(d);
+  }
+
+  const pool = $("pool");
+  pool.innerHTML = "";
+  S.pool.forEach(t => {
+    const b = document.createElement("div");
+    b.className = "tile";
+    b.textContent = t.text;
+    b.onclick = () => {
+      if(S.locked || S.answer.length >= S.correct.length) return;
+      S.answer.push(t);
+      S.pool = S.pool.filter(x => x.id !== t.id);
+      render();
+      if(S.answer.length === S.correct.length) judge();
+    };
+    pool.appendChild(b);
+  });
+}
+
+/* ============================================================
+   5. 计时
+   ============================================================ */
+function startTimer(){
+  cancelAnimationFrame(S.raf);
+  S.deadline = performance.now() + S.limit * 1000;
+  const bar = $("bar");
+  const tick = () => {
+    const left = S.deadline - performance.now();
+    const p = Math.max(0, left / (S.limit * 1000));
+    bar.style.width = (p * 100) + "%";
+    bar.className = p < .25 ? "danger" : (p < .5 ? "warn" : "");
+    if(left <= 0){ timeUp(); return; }
+    S.raf = requestAnimationFrame(tick);
+  };
+  tick();
+}
+const stopTimer = () => cancelAnimationFrame(S.raf);
+
+/* ============================================================
+   6. 判定（压力不在这里涨，统一在日结算）
+   ============================================================ */
+function judge(){
+  stopTimer();
+  S.locked = true;
+  const got = S.answer.map(t => t.text);
+  const ok = got.length === S.correct.length && got.every((t,i)=>t === S.correct[i]);
+  const left = Math.max(0, S.deadline - performance.now()) / (S.limit * 1000);
+
+  if(ok){
+    const sc = Math.round(60 + 40 * left);
+    S.todayScore += sc;
+    S.right++;
+    S.streak++;
+    if(S.streak > S.best) S.best = S.streak;
+    $("feedback").innerHTML = '<span class="ok">✓ 通过　+' + sc + '</span>';
+  }else{
+    S.streak = 0;
+    $("feedback").innerHTML = '<span class="no">✕ 不计分　应为：' + S.correct.join("") + "</span>";
+  }
+  refreshHUD();
+  setTimeout(() => { S.qi++; nextSentence(); }, ok ? 900 : 1700);
+}
+
+function timeUp(){
+  stopTimer();
+  S.locked = true;
+  S.streak = 0;
+  $("feedback").innerHTML = '<span class="no">超时　应为：' + S.correct.join("") + "</span>";
+  refreshHUD();
+  setTimeout(() => { S.qi++; nextSentence(); }, 1700);
+}
+
+/* ============================================================
+   7. 日结
+   ============================================================ */
+/* 叙事改由日结画面承担：每天一段，六天以后循环 */
+const DAY_TEXT = [
+  ["你签了字，领了工牌，坐到第五层。",
+   "第一天没有人跟你说话。系统只说了一句：请开始。"],
+  ["隔壁工位昨天还有人。今天桌上只剩一台显示器，屏幕亮着。",
+   "你问主管那个人去哪了。主管说，他被重新分配了。"],
+  ["你开始在梦里翻译句子。醒来的时候，嘴还在动。",
+   "洗手间的镜子里，你愣了两秒才认出那是自己。"],
+  ["四楼装了一台新机器。它一天做完你一个月的量，不领工资，也不请假。",
+   "你经过的时候，它正在翻译。速度稳定，没有停顿。"],
+  ["第五天。你算了下工资，够撑到月底。",
+   "系统发来一条消息：试用期评估即将开始。",
+   "你还没读完，结果已经出来了。"]
+];
+const ENDLESS_TEXT = ["系统给你派了今天的任务。和昨天一样，和明天一样。",
+                      "你已经不数这是第几天了。"];
+
+function endDay(){
+  stopTimer();
+  const ev = S.event || {};
+  const avg = Math.round(S.todayScore / S.queue.length);
+  S.dayScores.push(avg);
+  const wage = Math.round(avg * 1.2 * (ev.wage || 1));
+  S.money += wage;
+
+  /* 压力：固定上涨 + 按失分补涨。满分也涨，考得差涨得更多。 */
+  const fixed = STRESS_BASE;
+  const perf  = Math.round((100 - avg) * STRESS_PERF * (ev.stressMul || 1));
+  const rise  = fixed + perf + (ev.stressAdd || 0);
+  S.stress = Math.max(0, Math.min(100, S.stress + rise));
+
+  $("sum-day").textContent = "DAY " + S.day + " 结算"
+    + (ev.name && ev.name !== "正常上班" ? "　·　" + ev.name : "");
+  $("btn-ot").disabled = false;
+  $("btn-ot").textContent = "申请加班（+¥40，压力 +8）";
+  $("sum-score").textContent = avg;
+  $("sum-s").textContent = avg + " / 100";
+  $("sum-c").textContent = S.right + " / " + S.queue.length;
+  $("sum-w").textContent = "¥" + wage;
+  $("sum-combo").textContent = S.best;
+  $("sum-st").innerHTML = S.stress + "%　<span class='dim'>（+" + rise
+                        + " = 固定 " + fixed + " + 表现 " + perf + "）</span>";
+
+  $("sum-quote").innerHTML = (S.day <= 5 ? DAY_TEXT[S.day-1] : ENDLESS_TEXT).join("<br>");
+
+  S.cut = 0;   // 高亮笔只顶一天
+  show("s-summary");
+}
+
+/* ============================================================
+   8. 商店
+   ============================================================ */
+const ITEMS = [
+  {id:"rest", name:"休息一小时", cost:60,  desc:"压力 −25%", can:()=>S.stress>0,
+   act:()=>{ S.stress = Math.max(0, S.stress - 25); }},
+  {id:"dic",  name:"翻译词典",   cost:180, desc:"之后每句时限 +1.0 秒", can:()=>S.timeBonus<3,
+   act:()=>{ S.timeBonus += 1.0; }},
+  {id:"pen",  name:"高亮笔",     cost:120, desc:"下一天干扰项 −1", can:()=>S.cut<2,
+   act:()=>{ S.cut += 1; }}
+];
+
+function openShop(){
+  const box = $("shop-items");
+  box.innerHTML = "";
+  ITEMS.forEach(it => {
+    const d = document.createElement("div");
+    d.className = "item";
+    const ok = S.money >= it.cost && it.can();
+    d.innerHTML = '<div class="n">' + it.name + '　<span class="c">¥' + it.cost + '</span></div>'
+                + '<div class="c">' + it.desc + '</div>';
+    const b = document.createElement("button");
+    b.textContent = ok ? "购买" : (it.can() ? "余额不足" : "已满");
+    b.disabled = !ok;
+    b.onclick = () => { S.money -= it.cost; it.act(); openShop(); updateShopHead(); };
+    d.appendChild(b);
+    box.appendChild(d);
+  });
+  updateShopHead();
+  show("s-shop");
+}
+
+function updateShopHead(){
+  $("shop-money").textContent = "¥" + S.money;
+  $("shop-stress").textContent = S.stress;
+}
+
+/* ============================================================
+   9. 考评
+   ============================================================ */
+function gotoNextDay(){
+  if(S.day === 5){
+    const total = Math.round(S.dayScores.reduce((a,b)=>a+b,0) / S.dayScores.length);
+    if(total < 62){ finish(total); return; }
+  }
+  if(S.day > 5){
+    const need = 62 + (S.day - 5) * 4;
+    if(S.dayScores[S.dayScores.length-1] < need){ finish(S.dayScores[S.dayScores.length-1]); return; }
+  }
+  S.day++;
+  startDay();
+}
+
+function finish(score){
+  const total = Math.round(S.dayScores.reduce((a,b)=>a+b,0) / S.dayScores.length);
+  const pct = Math.max(1, Math.min(99, 101 - total));
+
+  $("end-title").textContent = "考评结果 · 第 " + S.day + " 天";
+  $("end-line1").innerHTML = "你的综合评分 <b>" + total + "</b>，低于本岗位最低标准。";
+  $("end-line2").innerHTML = "在同期 " + (1200 + S.day*37) + " 名员工中，你排在前 " + pct + "%。";
+
+  $("end-table").innerHTML = [
+    ["响应速度", Math.min(100, total + 6)],
+    ["翻译准确率", total],
+    ["服从程度", 100],
+    ["压力承受", S.stress],
+    ["忠诚度", 0]
+  ].map(r => "<tr><td>" + r[0] + "</td><td>" + r[1] + " / 100</td></tr>").join("");
+
+  $("end-note").innerHTML =
+    "考评标准由公司单方面制定，员工无权查阅。<br>"
+    + '<span class="blink">下一位员工已就位。</span>';
+
+  show("s-end");
+}
+
+/* ============================================================
+   10. AI 现场出题：只在进入无尽模式时调用一次
+   ============================================================ */
+const CFG_KEY = "score_ai_cfg_v1";
+
+/* 上线后用这个：填 Cloudflare Worker 的地址，前端就不再需要 key。
+   例：const PROXY = "https://score-ai.xxx.workers.dev/api/gen";
+   留空 = 走本机直连（需要自己在设置里填 key）。 */
+const PROXY = "";
+
+const SYS_PROMPT = [
+  "你是文字冒险游戏《SCORE》的关卡文本作者。",
+  "设定：玩家是公司流水线上的翻译工。屏幕给一个英文句子，下方给若干中文词块（含干扰项），",
+  "玩家要在限时内拼出对应的中文句子。世界观：办公室、考核、效率、服从、被机器替代。",
+  "语气冷静、公文式、不带感情，偶尔透出威胁。不出现人名、品牌、具体数字。",
+  "要求：1) zh 是把中文句子按语序切成的词块，拼起来是通顺、无需增删字的中文；",
+  "2) 每块 1 到 7 个汉字，不能带任何标点；3) zh 必须准确对应 en；",
+  "4) dis 是两个语义相关但用不上的干扰词块；5) 不要重复词块；",
+  "6) lv 表示难度，块数必须等于 lv+2（lv1=3块，lv2=4块，lv3=5块，lv4=6块）；",
+  "7) 只输出 JSON 数组，不要解释，不要 markdown 代码块。"
+].join("");
+
+function loadCfg(){
+  try { return JSON.parse(localStorage.getItem(CFG_KEY) || "{}"); } catch(e){ return {}; }
+}
+function saveCfg(c){
+  try { localStorage.setItem(CFG_KEY, JSON.stringify(c)); } catch(e){}
+}
+let CFG = loadCfg();
+
+function readCfg(){
+  CFG = {
+    on:    $("ai-on").checked,
+    url:   $("ai-url").value.trim()   || "https://api.deepseek.com/v1/chat/completions",
+    model: $("ai-model").value.trim() || "deepseek-chat",
+    key:   $("ai-key").value.trim()
+  };
+  saveCfg(CFG);
+  return CFG;
+}
+
+/* 用存下来的配置回填输入框 */
+$("ai-on").checked  = CFG.on !== false;
+$("ai-url").value   = CFG.url   || "https://api.deepseek.com/v1/chat/completions";
+$("ai-model").value = CFG.model || "deepseek-chat";
+$("ai-key").value   = CFG.key   || "";
+
+/* 与 gen_sentences.py 完全一致的校验规则 */
+const TXT_BAN = /[，。！？、,.!?;；:："'“”‘’()（）\[\]【】…—\n\r\t]/;
+
+function vPool(arr){
+  const out = [];
+  if(!Array.isArray(arr)) return out;
+  arr.forEach(o => {
+    if(!o || ![1,2,3,4].includes(o.lv)) return;
+    if(!Array.isArray(o.zh) || o.zh.length !== o.lv + 2) return;
+    if(!Array.isArray(o.dis) || o.dis.length !== 2) return;
+    if(new Set(o.zh).size !== o.zh.length) return;
+    const all = o.zh.concat(o.dis);
+    if(!all.every(t => typeof t === "string" && t.length >= 1 && t.length <= 7 && !TXT_BAN.test(t))) return;
+    if(o.zh.some(t => o.dis.includes(t))) return;
+    out.push({lv:o.lv, en:String(o.en || ""), zh:o.zh.slice(), dis:o.dis.slice()});
+  });
+  return out;
+}
+
+async function callAI(count, spec){
+  const c = readCfg();
+  const viaProxy = !!PROXY;
+  if(!viaProxy && !c.key) return null;
+
+  const ctrl = new AbortController();
+  const killer = setTimeout(() => ctrl.abort(), 60000);
+  try{
+    /* —— 路径一：走中转，前端不含任何密钥 —— */
+    if(viaProxy){
+      const r = await fetch(PROXY, {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({count: count, spec: spec}),
+        signal: ctrl.signal
+      });
+      if(!r.ok) return null;
+      const j = await r.json();
+      return Array.isArray(j.items) ? j.items : null;
+    }
+
+    /* —— 路径二：本机直连，用自己的 key —— */
+    const r = await fetch(c.url, {
+      method: "POST",
+      headers: {"Content-Type": "application/json", "Authorization": "Bearer " + c.key},
+      body: JSON.stringify({
+        model: c.model,
+        temperature: 0.95,
+        max_tokens: 4000,
+        messages: [
+          {role: "system", content: SYS_PROMPT},
+          {role: "user", content: "请生成共 " + count + " 条：" + spec
+                 + "。块数必须等于 lv+2（lv1=3块，lv2=4块，lv3=5块，lv4=6块）。只输出 JSON 数组。"}
+        ]
+      }),
+      signal: ctrl.signal
+    });
+    if(!r.ok) return null;
+    const j = await r.json();
+    const txt = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || "";
+    const a = txt.indexOf("["), b = txt.lastIndexOf("]");
+    if(a < 0 || b <= a) return null;
+    return JSON.parse(txt.slice(a, b + 1));
+  }catch(e){
+    return null;   // 网络错、CORS 被拒、超时、JSON 坏 —— 一律走离线题库
+  }finally{
+    clearTimeout(killer);
+  }
+}
+
+/* 按等级从离线池抽一条 */
+function poolPick(lv, avoid){
+  const p = (POOLS[lv] && POOLS[lv].length) ? POOLS[lv] : POOLS[4];
+  for(let i = 0; i < 8; i++){
+    const s = p[Math.floor(Math.random() * p.length)];
+    if(!avoid || avoid.indexOf(s.en) < 0) return s;
+  }
+  return p[Math.floor(Math.random() * p.length)];
+}
+
+/* 按当天的难度配比生成一整天的题目。
+   合格几条用几条，缺的用离线补，不整批作废。 */
+async function generateDay(levels){
+  const c = {};
+  levels.forEach(l => c[l] = (c[l] || 0) + 1);
+  const spec = Object.keys(c).map(l => c[l] + " 条 lv=" + l).join("，");
+
+  const raw = await callAI(levels.length, spec);
+  const ok  = raw ? vPool(raw) : [];
+  if(!ok.length) return null;                  // 一条都没回来，算整批失败
+
+  const byLv = {1:[], 2:[], 3:[], 4:[]};
+  ok.forEach(o => byLv[o.lv].push(o));
+
+  const out = [];
+  let ai = 0;
+  for(const lv of levels){
+    let pick = (byLv[lv] && byLv[lv].length) ? byLv[lv].pop() : null;
+    if(!pick){                                 // 这一级不够，拿别的级补
+      const alt = [4,3,2,1].find(x => byLv[x].length);
+      if(alt) pick = byLv[alt].pop();
+    }
+    if(pick){ out.push(pick); ai++; }
+    else out.push(poolPick(lv));               // 还缺，就用离线的
+  }
+  return {items: out, ai: ai};
+}
+
+$("ai-test").onclick = async () => {
+  $("ai-status").textContent = "连接中…";
+  const raw = await callAI(3, "3 条 lv=3");
+  const ok  = raw ? vPool(raw) : [];
+  $("ai-status").textContent = ok.length
+    ? "成功，返回 " + ok.length + " 条合格题目"
+    : "失败：检查地址 / key，或该接口不允许浏览器直接访问";
+};
+
+/* ============================================================
+   11. 入口
+   ============================================================ */
+$("btn-start").onclick = () => { readCfg(); S.week = makeWeek(); S.day = 1; S.dayScores = []; S.money = 0; S.stress = 0; S.timeBonus = 0; S.cut = 0; startDay(); };
+$("btn-to-shop").onclick = openShop;
+$("btn-ot").onclick = () => {
+  if($("btn-ot").disabled) return;
+  S.overtime = 1;
+  S.money += 40;
+  S.stress = Math.min(100, S.stress + 8);
+  $("btn-ot").disabled = true;
+  $("btn-ot").textContent = "已加班（+¥40，压力 +8）";
+  $("sum-w").textContent = "¥" + (parseInt($("sum-w").textContent.replace("¥",""), 10) + 40);
+  $("sum-st").innerHTML = S.stress + "%　<span class='dim'>（含加班 +8）</span>";
+};
+$("btn-next-day").onclick = gotoNextDay;
+$("btn-restart").onclick = () => location.reload();
+</script>
+</body>
+</html>
